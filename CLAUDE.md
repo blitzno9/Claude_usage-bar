@@ -32,7 +32,11 @@ API 타입은 엔진이 `.claude-plugin/types/`에 자동으로 쓴다(git 제�
 
 - `설치.cmd`: 이 폴더 경로를 `~/.claude/settings.json`의 `env.CLAUDE_CODE_PLUGIN_DIRS`에 넣는다.
   첫 설치 때만 `settings.json.usage-bar.bak`(또는 파일이 없었으면 `settings.json.usage-bar.none` 표시)을 남긴다.
-- `복구.cmd`: 그 백업으로 되돌리고, 직전 설정은 `settings.json.before-restore`로 남긴다.
+  `CLAUDE_CODE_PLUGIN_DIRS`는 경로 목록(`;` 구분)으로 다룬다: 다른 mod 폴더는 유지하고, 다른 위치에 등록된 usage-bar 항목은 이 폴더로 바꾼다.
+- 이미 이 폴더가 등록된 상태에서 `설치.cmd`를 누르면 `제거할까요? [Y/N]`을 묻는다. `Y`면 이 mod 항목만 빼고,
+  직전 설정을 `settings.json.before-uninstall`로 남기고, 설치 기록(`.bak`/`.none`)을 지운다.
+  설치 전에 파일이 없었고 남은 설정도 없으면 `settings.json`을 지운다.
+- `복구.cmd`: 그 백업으로 `settings.json` 전체를 되돌리고, 직전 설정은 `settings.json.before-restore`로 남긴다.
 - 설치·복구 후에는 Claude 앱을 완전히 종료했다 다시 켜야 적용된다.
 - 두 설치 방식(설치.cmd, 플러그인 설치)을 같이 쓰면 mod가 두 번 로드된다. 한 PC에는 하나만.
 

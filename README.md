@@ -21,7 +21,18 @@ Sonnet 5.5 | 컨텍스트 42% | 5시간 75% (리셋 19:00) | 7일 93% (리셋 12
 설치는 `~/.claude/settings.json`에 이 폴더 경로를 등록합니다. 기존 설정은 유지됩니다.
 처음 설치할 때의 설정을 `settings.json.usage-bar.bak`으로 백업하며, 여러 번 설치해도 이 백업은 덮어쓰지 않습니다.
 
-폴더를 다른 위치로 옮겼다면 `설치.cmd`를 한 번 더 누르면 됩니다.
+폴더를 다른 위치로 옮겼다면 옮긴 폴더의 `설치.cmd`를 누르면 등록 경로가 새 위치로 바뀝니다.
+`CLAUDE_CODE_PLUGIN_DIRS`에 다른 mod 폴더가 함께 등록돼 있으면 그 폴더들은 그대로 둡니다.
+
+## 제거
+
+이미 설치된 상태에서 **`설치.cmd`** 를 다시 누르면 `제거할까요? [Y/N]`을 묻습니다.
+`Y`를 누르면 제거하고, 그 밖의 키를 누르면 아무것도 바꾸지 않습니다. 제거한 뒤에는 Claude 앱을 다시 실행합니다.
+
+- `settings.json`에서 이 mod 항목만 빼고, 나머지 설정은 그대로 둡니다.
+  설치 전에 `settings.json`이 없었고 남은 설정도 없으면 파일을 지웁니다.
+- 제거 직전 설정은 `settings.json.before-uninstall`로 남겨 둡니다.
+- 설치 기록(`settings.json.usage-bar.bak`)도 지우므로, 다음에 설치할 때 그때의 설정을 새로 백업합니다.
 
 ## 설치 방법 2: 플러그인으로 설치
 
@@ -48,6 +59,7 @@ claude plugin install usage-bar --marketplace blitzno9/Claude_usage-bar
 ## 복구 (설치 전으로 되돌리기)
 
 **`복구.cmd`** 를 더블클릭한 뒤 Claude 앱을 다시 실행합니다.
+제거는 이 mod 항목만 빼지만, 복구는 `settings.json` 전체를 설치 전 상태로 되돌립니다.
 
 - 설치 전 `settings.json`으로 되돌립니다. 설치 전에 파일이 없었다면 파일을 지웁니다.
 - 되돌리기 직전의 설정은 `settings.json.before-restore`로 남겨 둡니다.
