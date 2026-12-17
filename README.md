@@ -40,8 +40,8 @@ Sonnet 5.5 | 컨텍스트 42% | 5시간 75% (리셋 19:00) | 7일 93% (리셋 12
 claude plugin install usage-bar --marketplace blitzno9/Claude_usage-bar
 ```
 
-데스크톱 앱에서는 프롬프트 옆 **+ → Plugins → Add marketplace**에 `blitzno9/Claude_usage-bar`를 넣고
-**Add plugin**으로 설치합니다.
+데스크톱 앱의 + 메뉴에는 marketplace를 추가하는 항목이 없으므로, 위 셸 명령을 쓰세요.
+(Claude Code CLI가 설치돼 있어야 합니다. CLI 없이 쓰려면 방법 1을 쓰세요.)
 
 방법 2로 설치했다면 방법 1의 `설치.cmd`는 실행하지 마세요. 같은 mod가 두 번 로드됩니다.
 
