@@ -1,0 +1,66 @@
+# usage-bar
+
+Claude 데스크톱 앱 **Code 탭**의 입력창 위에 상태표시줄을 띄우는 Claude Code mod(함수 훅 플러그인).
+사용자와는 한국어로 대화한다.
+
+```text
+Sonnet 5.5 | 컨텍스트 42% | 5시간 75% (리셋 19:00) | 7일 93% (리셋 12/21 09:00)
+```
+
+## 요구사항 (사용자가 정한 것)
+
+- 표시 항목: 모델명 | 컨텍스트 사용량 % | 5시간 한도 % (리셋 시각) | 7일 한도 % (리셋 시각)
+- 색상: 70% 미만 초록(`success`), 70~89% 노랑(`warning`), 90% 이상 빨강(`error`)
+- 값을 아직 못 받았으면 `--` (회색)
+- 일반 채팅 탭과 웹·모바일 채팅에는 표시할 수 없다 (mod는 Claude Code 세션에서만 실행된다).
+
+## 구조
+
+| 경로 | 내용 |
+| --- | --- |
+| `.claude-plugin/plugin.json` | mod 매니페스트 (`name: usage-bar`) |
+| `.claude-plugin/marketplace.json` | 이 저장소를 marketplace로 만든다 (`claude plugin install usage-bar --marketplace blitzno9/Claude_usage-bar`) |
+| `hooks/hooks.json` | 훅 모듈 지정 |
+| `hooks/register.tsx` | 본체. `session.start`·`session.measure`에서 `$.session.model()`·`$.session.usage()`를 읽어 `$.state`에 저장하고, `ui.render` `AbovePrompt`에서 그린다. 모델 변경은 `session.measure`가 안 떠서 3초마다 다시 읽는다 |
+| `hooks/register.test.tsx` | `claude plugin test`용 테스트 |
+| `types/index.d.ts` | `$.state` 계약 (`usage-bar.snapshot`) |
+| `설치.cmd` / `복구.cmd` | 더블클릭 실행 파일. 실제 동작은 `scripts/install.ps1`, `scripts/restore.ps1` |
+
+API 타입은 엔진이 `.claude-plugin/types/`에 자동으로 쓴다(git 제외). 바꿀 때는 `plugin-authoring` 스킬을 먼저 불러 읽는다.
+
+## 설치 방식
+
+- `설치.cmd`: 이 폴더 경로를 `~/.claude/settings.json`의 `env.CLAUDE_CODE_PLUGIN_DIRS`에 넣는다.
+  첫 설치 때만 `settings.json.usage-bar.bak`(또는 파일이 없었으면 `settings.json.usage-bar.none` 표시)을 남긴다.
+- `복구.cmd`: 그 백업으로 되돌리고, 직전 설정은 `settings.json.before-restore`로 남긴다.
+- 설치·복구 후에는 Claude 앱을 완전히 종료했다 다시 켜야 적용된다.
+- 두 설치 방식(설치.cmd, 플러그인 설치)을 같이 쓰면 mod가 두 번 로드된다. 한 PC에는 하나만.
+
+## 수정하고 확인하기
+
+```powershell
+claude plugin validate .
+claude plugin test .
+```
+
+`claude`가 PATH에 없으면 Claude 앱이 내려받은 `claude.exe`를 찾아서 쓴다
+(`%LOCALAPPDATA%\Claude-Data\**\claude-code\<버전>\**\claude.exe`).
+
+설치·복구 스크립트를 시험할 때는 실제 설정을 건드리지 않도록 `USERPROFILE`을 임시 폴더로 바꾼 별도 PowerShell에서 실행한다.
+플러그인 설치 명령은 `CLAUDE_CONFIG_DIR`를 임시 폴더로 두고 `CLAUDE_CODE_PLUGIN_DIRS`를 지운 PowerShell에서 시험한다.
+
+## GitHub에 올리기
+
+저장소: `blitzno9/Claude_usage-bar` (**비공개**), 브랜치 `main`.
+
+1. 올리기 전에 `plugin-authoring` 스킬의 `scan_secrets` 도구로 폴더를 검사한다. 걸리는 파일은 열지 말고 사용자에게 묻는다.
+2. 이 저장소의 커밋 작성자는 저장소 단위로 설정한다. 새로 받은 PC에서는 다시 설정해야 한다:
+   `git config user.name blitzno9`, `git config user.email 370079412+blitzno9@users.noreply.github.com`
+3. 커밋하고 `git push`. 강제 푸시는 하지 않는다.
+
+## 주의할 점
+
+- Windows PowerShell 5.1은 BOM 없는 UTF-8 `.ps1`의 한글을 깨뜨린다. `scripts/*.ps1`은 **BOM 있는 UTF-8**로 저장한다.
+- `.cmd` 파일 내용은 ASCII만 쓴다 (파일 이름은 한글이어도 된다).
+- 세션의 작업 폴더로 열려 있는 폴더는 이름을 바꿀 수 없다(잠김). 옮길 때는 복사 → 세션 폴더 이동 → 원래 폴더 삭제 순서로 한다.
+- 이 폴더를 옮기면 `설치.cmd`를 다시 실행해 등록 경로를 갱신한다.
