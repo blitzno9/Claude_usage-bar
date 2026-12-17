@@ -1,4 +1,4 @@
-# LJM-UsageBar-CC
+# usagebar-cc-ljm
 
 Claude 데스크톱 앱 **Code 탭**의 입력창 위에 상태표시줄을 띄우는 Claude Code mod(함수 훅 플러그인).
 사용자와는 한국어로 대화한다.
@@ -18,12 +18,12 @@ Sonnet 5.5 | 컨텍스트 42% | 5시간 75% (리셋 19:00) | 7일 93% (리셋 12
 
 | 경로 | 내용 |
 | --- | --- |
-| `.claude-plugin/plugin.json` | mod 매니페스트 (`name: LJM-UsageBar-CC`, 예전 이름 `usage-bar`) |
-| `.claude-plugin/marketplace.json` | 이 저장소를 marketplace로 만든다 (`claude plugin install LJM-UsageBar-CC --marketplace blitzno9/Claude_usage-bar`) |
+| `.claude-plugin/plugin.json` | mod 매니페스트 (`name: usagebar-cc-ljm`) |
+| `.claude-plugin/marketplace.json` | 이 저장소를 marketplace로 만든다 (`claude plugin install usagebar-cc-ljm --marketplace blitzno9/Claude_usage-bar`) |
 | `hooks/hooks.json` | 훅 모듈 지정 |
 | `hooks/register.tsx` | 본체. `session.start`·`session.measure`에서 `$.session.model()`·`$.session.usage()`를 읽어 `$.state`에 저장하고, `ui.render` `AbovePrompt`에서 그린다. 모델 변경은 `session.measure`가 안 떠서 3초마다 다시 읽는다 |
 | `hooks/register.test.tsx` | `claude plugin test`용 테스트 |
-| `types/index.d.ts` | `$.state` 계약 (`LJM-UsageBar-CC.snapshot`) |
+| `types/index.d.ts` | `$.state` 계약 (`usagebar-cc-ljm.snapshot`) |
 | `설치 및 제거.cmd` / `복구.cmd` | 더블클릭 실행 파일. 실제 동작은 `scripts/install.ps1`, `scripts/restore.ps1` |
 
 API 타입은 엔진이 `.claude-plugin/types/`에 자동으로 쓴다(git 제외). 바꿀 때는 `plugin-authoring` 스킬을 먼저 불러 읽는다.
@@ -32,7 +32,7 @@ API 타입은 엔진이 `.claude-plugin/types/`에 자동으로 쓴다(git 제�
 
 - `설치 및 제거.cmd`: 이 폴더 경로를 `~/.claude/settings.json`의 `env.CLAUDE_CODE_PLUGIN_DIRS`에 넣는다.
   첫 설치 때만 `settings.json.usage-bar.bak`(또는 파일이 없었으면 `settings.json.usage-bar.none` 표시)을 남긴다.
-  `CLAUDE_CODE_PLUGIN_DIRS`는 경로 목록(`;` 구분)으로 다룬다: 다른 mod 폴더는 유지하고, 다른 위치에 등록된 같은 mod 항목(예전 이름 `usage-bar` 포함)은 이 폴더로 바꾼다.
+  `CLAUDE_CODE_PLUGIN_DIRS`는 경로 목록(`;` 구분)으로 다룬다: 다른 mod 폴더는 유지하고, 다른 위치에 등록된 같은 mod 항목(예전 이름 `usage-bar`, `LJM-UsageBar-CC` 포함)은 이 폴더로 바꾼다.
 - 이미 이 폴더가 등록된 상태에서 `설치 및 제거.cmd`를 누르면 `제거할까요? [Y/N]`을 묻는다. `Y`면 이 mod 항목만 빼고,
   직전 설정을 `settings.json.before-uninstall`로 남기고, 설치 기록(`.bak`/`.none`)을 지운다.
   설치 전에 파일이 없었고 남은 설정도 없으면 `settings.json`을 지운다.
@@ -70,13 +70,13 @@ claude plugin test .
   모델 변경은 알려 주는 이벤트가 없어 3초마다 `$.session.model()`만 읽는다.
 - `$.session.*` 읽기와 `$.state` 쓰기는 예외를 삼킨다(`save`, `readModel`). 실패해도 마지막 값을 유지한다.
 - `AbovePrompt`는 자기 줄만 그리고, `hasSurvey`면 `next(e)`로 비켜 준다. `AbovePromptList`는 훅하지 않는다.
-- `$.state` 키는 `LJM-UsageBar-CC` 아래에만 둔다. `*` 같은 와일드카드 훅, `engine.create`, `tool.*`, `prompt.*` 훅은 쓰지 않는다.
+- `$.state` 키는 `usagebar-cc-ljm` 아래에만 둔다. `*` 같은 와일드카드 훅, `engine.create`, `tool.*`, `prompt.*` 훅은 쓰지 않는다.
 - 테스트 `passes events on unchanged, even when its own reads fail`이 이 약속을 지킨다.
 
 ## 주의할 점
 
-- mod 이름은 사용자가 정한 `LJM-UsageBar-CC`. `claude`로 시작하는 이름은 예약돼 있어 쓸 수 없다.
-  대문자 때문에 validate가 kebab-case 경고를 내지만, Claude Code는 받아들인다(claude.ai marketplace 동기화만 소문자를 요구).
+- mod 이름은 사용자가 정한 `usagebar-cc-ljm`. `claude`로 시작하는 이름은 예약돼 있어 쓸 수 없고, 소문자·숫자·하이픈만 쓴다(kebab-case).
+  예전 이름: `usage-bar` → `LJM-UsageBar-CC` → `usagebar-cc-ljm`.
 - 백업 파일 이름(`settings.json.usage-bar.bak`/`.none`)은 예전 이름 그대로 둔다. 이미 설치한 PC의 복구가 계속 되게 하기 위해서다.
 
 - Windows PowerShell 5.1은 BOM 없는 UTF-8 `.ps1`의 한글을 깨뜨린다. `scripts/*.ps1`은 **BOM 있는 UTF-8**로 저장한다.

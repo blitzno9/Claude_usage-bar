@@ -1,4 +1,4 @@
-# LJM-UsageBar-CC
+# usagebar-cc-ljm
 
 Claude 앱 Code 탭의 입력창 위에 상태표시줄을 띄우는 mod입니다.
 
@@ -42,13 +42,13 @@ Sonnet 5.5 | 컨텍스트 42% | 5시간 75% (리셋 19:00) | 7일 93% (리셋 12
 터미널의 Claude Code 프롬프트에서:
 
 ```
-/plugin install LJM-UsageBar-CC --marketplace blitzno9/Claude_usage-bar
+/plugin install usagebar-cc-ljm --marketplace blitzno9/Claude_usage-bar
 ```
 
 셸에서:
 
 ```
-claude plugin install LJM-UsageBar-CC --marketplace blitzno9/Claude_usage-bar
+claude plugin install usagebar-cc-ljm --marketplace blitzno9/Claude_usage-bar
 ```
 
 데스크톱 앱의 + 메뉴에는 marketplace를 추가하는 항목이 없으므로, 위 셸 명령을 쓰세요.
@@ -69,8 +69,8 @@ claude plugin install LJM-UsageBar-CC --marketplace blitzno9/Claude_usage-bar
 
 - 이 mod는 값을 **읽어서 보여 주기만** 합니다. 다른 mod나 Claude Code가 받는 이벤트를 바꾸거나 막지 않습니다.
 - 입력창 위 줄은 mod마다 따로 그려지므로, 다른 mod의 줄을 가리거나 지우지 않습니다. 설문 같은 안내가 그 자리를 쓸 때는 비켜 줍니다.
-- 저장하는 값은 `LJM-UsageBar-CC` 이름 아래에만 둡니다.
+- 저장하는 값은 `usagebar-cc-ljm` 이름 아래에만 둡니다.
 - 값을 읽다가 실패해도 마지막 값을 그대로 보여 줄 뿐, 다른 mod나 세션에 오류가 번지지 않습니다.
 - 설치·제거 때 `CLAUDE_CODE_PLUGIN_DIRS`에 등록된 다른 mod 폴더는 건드리지 않습니다.
-- 같은 이름(`LJM-UsageBar-CC`)의 다른 mod를 함께 설치하면 충돌할 수 있습니다.
+- 같은 이름(`usagebar-cc-ljm`)의 다른 mod를 함께 설치하면 충돌할 수 있습니다.
   설치 후에 다른 설정을 바꿨다면 이 파일에서 다시 가져올 수 있습니다.

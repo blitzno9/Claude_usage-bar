@@ -9,6 +9,6 @@ export type Snapshot = {
 
 declare module 'claude-code' {
   interface PluginState {
-    'LJM-UsageBar-CC': { snapshot: Snapshot }
+    'usagebar-cc-ljm': { snapshot: Snapshot }
   }
 }

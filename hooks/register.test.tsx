@@ -2,7 +2,7 @@ import type { SessionMeasureInput } from 'claude-code'
 import { expect, test } from 'claude-code/testing'
 
 const BAND = {
-  plugin: 'LJM-UsageBar-CC',
+  plugin: 'usagebar-cc-ljm',
   component: 'AbovePrompt',
   props: {
     hasSurvey: false,
