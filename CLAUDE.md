@@ -68,6 +68,9 @@ claude plugin test .
 - 모든 훅은 `next(e)`를 먼저, 바꾸지 않고 부른다. 이벤트를 고치거나 막지 않는다(읽기 전용).
 - `session.measure`는 입력 `e`의 값을 쓰고 `$.session.usage()`를 다시 부르지 않는다. 다른 mod의 훅을 불필요하게 깨우지 않기 위해서다.
   모델 변경은 알려 주는 이벤트가 없어 3초마다 `$.session.model()`만 읽는다.
+- 최적화: 모듈 변수 `known`(저장된 값의 사본)과 `lastModelId`로, 값이 그대로면 `$.state`를 읽지도 쓰지도 않는다.
+  유휴 상태의 3초 틱은 `$.session.model()` 한 번뿐이다. 테스트 `an idle tick costs one model read and no write`가 지킨다.
+  리로드되면 두 변수는 비고, 첫 `save`가 저장소를 다시 읽는다.
 - `$.session.*` 읽기와 `$.state` 쓰기는 예외를 삼킨다(`save`, `readModel`). 실패해도 마지막 값을 유지한다.
 - `AbovePrompt`는 자기 줄만 그리고, `hasSurvey`면 `next(e)`로 비켜 준다. `AbovePromptList`는 훅하지 않는다.
 - `$.state` 키는 `usagebar-cc-ljm` 아래에만 둔다. `*` 같은 와일드카드 훅, `engine.create`, `tool.*`, `prompt.*` 훅은 쓰지 않는다.

@@ -46,29 +46,39 @@ const usagePart = (usage: Usage): Snapshot => ({
   sevenDay: toLimit(usage.rateLimits, 'seven_day'),
 })
 
+// What the stored snapshot holds, as this copy of the module last read or
+// wrote it. A reload starts it over, and the first `save` reads the store.
+let known: Snapshot | undefined
+
+const sameAs = (a: Snapshot, b: Snapshot) => JSON.stringify(a) === JSON.stringify(b)
+
 /**
- * Merges `part` into the stored snapshot, writing only on a change so an idle
- * session redraws nothing. Never throws: this mod only displays, so a failure
- * here must not reach another mod's chain or the session.
+ * Merges `part` into the stored snapshot. Unchanged figures cost no call at
+ * all, so an idle session neither touches the store nor redraws. Never throws:
+ * this mod only displays, so a failure here must not reach another mod's
+ * chain or the session.
  */
 async function save($: EngineInterface, part: Snapshot) {
   try {
-    const current = await read($, snapshot)
-    const merged = { ...current, ...part }
-    if (JSON.stringify(current) !== JSON.stringify(merged)) {
-      await update($, snapshot, value => ({ ...value, ...part }))
-    }
+    known ??= await read($, snapshot)
+    if (sameAs(known, { ...known, ...part })) return
+    known = await update($, snapshot, value => ({ ...value, ...part }))
   } catch {
-    // Keep the last figures on screen.
+    known = undefined // Read the store afresh next time; keep the last figures on screen.
   }
 }
 
-async function readModel($: EngineInterface): Promise<Snapshot> {
+// The last model id seen, so the timer formats and saves only on a switch.
+let lastModelId: string | undefined
+
+async function checkModel($: EngineInterface) {
   try {
     const id = await $.session.model()
-    return { model: id ? modelName(id) : undefined }
+    if (id === lastModelId) return
+    lastModelId = id
+    await save($, { model: id ? modelName(id) : undefined })
   } catch {
-    return {}
+    // Try again on the next tick.
   }
 }
 
@@ -78,10 +88,12 @@ export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     const result = await next(e)
     const usage = await $.session.usage().catch(() => undefined)
-    await save($, { ...(await readModel($)), ...(usage ? usagePart(usage) : {}) })
-    // A model switch raises no event, so only the model is read on a timer;
-    // the usage figures come with each `session.measure` and cost no call.
-    $.clock.every(3000, async () => save($, await readModel($)))
+    if (usage) await save($, usagePart(usage))
+    await checkModel($)
+    // A model switch raises no event, so the model alone is read on a timer:
+    // one call a tick, and nothing more unless it changed. The usage figures
+    // come with each `session.measure` and cost no call.
+    $.clock.every(3000, () => checkModel($))
     return result
   })
 

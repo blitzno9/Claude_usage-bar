@@ -1,5 +1,5 @@
 import type { SessionMeasureInput } from 'claude-code'
-import { expect, test } from 'claude-code/testing'
+import { expect, mock, test } from 'claude-code/testing'
 
 const BAND = {
   plugin: 'usagebar-cc-ljm',
@@ -75,6 +75,51 @@ test('passes events on unchanged, even when its own reads fail', async ($, on) =
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   expect(await ui.find({ type: 'Text', text: /컨텍스트 5%/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('an idle tick costs one model read and no write', async ($, on) => {
+  const clock = mock.clock(on)
+  let model = 'claude-sonnet-5-5'
+  let modelReads = 0
+  let usageReads = 0
+  let writes = 0
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('session.model', () => {
+    modelReads += 1
+    return { value: model }
+  })
+  on('session.usage', () => {
+    usageReads += 1
+    return { value: { startedAt: 0, context: { window: 100, percent: 5 }, rateLimits: [] } }
+  })
+  on('state.set', ($, e, next) => {
+    writes += 1
+    return next(e)
+  })
+  on('session.measure', (_, e) => ({ changed: e.changed }))
+
+  await $.session.start(START)
+  const afterStart = { modelReads, usageReads, writes }
+
+  // Ten idle ticks: the model is read, nothing is written, usage is not asked.
+  await clock.advance(30000)
+  expect(modelReads - afterStart.modelReads).toBe(10)
+  expect(usageReads).toBe(afterStart.usageReads)
+  expect(writes).toBe(afterStart.writes)
+
+  // A switch is written once, on the next tick.
+  model = 'claude-opus-5-5'
+  await clock.advance(3000)
+  expect(writes).toBe(afterStart.writes + 1)
+
+  // A measurement that repeats what is stored writes nothing.
+  const same: SessionMeasureInput = { context: { window: 100, percent: 5 }, rateLimits: [], changed: ['context'] }
+  await $.session.measure(same)
+  expect(writes).toBe(afterStart.writes + 1)
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  expect(await ui.find({ type: 'Text', text: /Opus 5\.5/ })).toBeDefined()
   await ui.unmount()
 })
 
