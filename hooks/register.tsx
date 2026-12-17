@@ -3,7 +3,7 @@ import type { EngineInterface, Register, SessionRateLimit } from 'claude-code'
 
 import type { Limit, Snapshot } from '../types'
 
-const snapshot = atom({ plugin: 'usage-bar', key: 'snapshot' } as const, {})
+const snapshot = atom({ plugin: 'LJM-UsageBar-CC', key: 'snapshot' } as const, {})
 
 /** `claude-sonnet-5-5[1m]` -> `Sonnet 5.5 (1M)` */
 function modelName(id: string): string {

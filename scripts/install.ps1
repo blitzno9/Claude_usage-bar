@@ -1,4 +1,4 @@
-﻿# usage-bar mod를 이 PC의 Claude Code에 등록하거나, 이미 등록돼 있으면 제거합니다.
+﻿# LJM-UsageBar-CC mod를 이 PC의 Claude Code에 등록하거나, 이미 등록돼 있으면 제거합니다.
 # 등록: 상위 폴더(mod 폴더)를 ~/.claude/settings.json 의 env.CLAUDE_CODE_PLUGIN_DIRS 에 넣습니다.
 #       처음 설치할 때의 설정을 백업해 두고, 복구.cmd 가 그 백업으로 되돌립니다.
 # 제거: 그 항목만 빼고 나머지 설정은 그대로 둡니다. 제거 직전 설정은 settings.json.before-uninstall 로 남깁니다.
@@ -8,7 +8,7 @@ $ErrorActionPreference = 'Stop'
 $modDir = Split-Path $PSScriptRoot -Parent
 $claudeDir = Join-Path $env:USERPROFILE '.claude'
 $settings = Join-Path $claudeDir 'settings.json'
-$backup = "$settings.usage-bar.bak"         # 설치 전 settings.json
+$backup = "$settings.usage-bar.bak"         # 설치 전 settings.json (예전 이름과 호환되도록 파일 이름은 그대로 둠)
 $noneMark = "$settings.usage-bar.none"      # 설치 전 settings.json 이 없었다는 표시
 $beforeUninstall = "$settings.before-uninstall"
 $sep = [IO.Path]::PathSeparator
@@ -17,12 +17,12 @@ function Get-NormalPath([string]$p) {
     try { return [IO.Path]::GetFullPath($p.Trim().Trim('"')).TrimEnd('\') } catch { return $p.Trim() }
 }
 
-# 이 mod(usage-bar)를 가리키는 항목인지: 이 폴더이거나, 다른 위치에 있는 usage-bar 폴더
+# 이 mod를 가리키는 항목인지: 이 폴더이거나, 다른 위치에 있는 같은 mod 폴더 (예전 이름 usage-bar 포함)
 function Test-UsageBarEntry([string]$entry) {
     if ((Get-NormalPath $entry) -ieq (Get-NormalPath $modDir)) { return $true }
     $manifest = Join-Path $entry '.claude-plugin\plugin.json'
     if (-not (Test-Path $manifest)) { return $false }
-    try { return ((Get-Content $manifest -Raw -Encoding UTF8 | ConvertFrom-Json).name -eq 'usage-bar') } catch { return $false }
+    try { return ((Get-Content $manifest -Raw -Encoding UTF8 | ConvertFrom-Json).name -in @('LJM-UsageBar-CC', 'usage-bar')) } catch { return $false }
 }
 
 function Save-Settings($obj) {
@@ -46,7 +46,7 @@ $others = @($entries | Where-Object { -not (Test-UsageBarEntry $_) })
 
 if ($isInstalledHere) {
     # ---------- 제거 ----------
-    Write-Host "usage-bar 가 이미 설치되어 있습니다: $modDir"
+    Write-Host "LJM-UsageBar-CC 이(가) 이미 설치되어 있습니다: $modDir"
     [Console]::Write("제거할까요? [Y/N] ")
     $answer = [Console]::ReadLine()
     if ($answer -notmatch '^\s*[Yy]') {
@@ -95,7 +95,7 @@ if (-not (Test-Path $backup) -and -not (Test-Path $noneMark)) {
 if (-not $s.PSObject.Properties['env']) {
     $s | Add-Member -NotePropertyName env -NotePropertyValue (New-Object PSObject)
 }
-# 다른 위치에 등록된 usage-bar 는 이 폴더로 바꾸고, 다른 mod 폴더는 그대로 둡니다.
+# 다른 위치에 등록된 같은 mod 는 이 폴더로 바꾸고, 다른 mod 폴더는 그대로 둡니다.
 $value = (@($others) + $modDir) -join $sep
 if ($s.env.PSObject.Properties['CLAUDE_CODE_PLUGIN_DIRS']) {
     $s.env.CLAUDE_CODE_PLUGIN_DIRS = $value

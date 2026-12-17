@@ -1,5 +1,5 @@
 {
   "name": "claude-usage-bar",
   "owner": { "name": "blitzno9" },
-  "plugins": [{ "name": "usage-bar", "source": "./" }]
+  "plugins": [{ "name": "LJM-UsageBar-CC", "source": "./" }]
 }
