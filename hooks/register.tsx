@@ -38,32 +38,57 @@ function resetText(iso: string | undefined, withDate: boolean): string {
   return withDate ? `${at.getMonth() + 1}/${at.getDate()} ${time}` : time
 }
 
-async function refresh($: EngineInterface) {
-  const [id, usage] = await Promise.all([$.session.model(), $.session.usage()])
-  const next: Snapshot = {
-    model: id ? modelName(id) : undefined,
-    context: usage.context.percent,
-    fiveHour: toLimit(usage.rateLimits, 'five_hour'),
-    sevenDay: toLimit(usage.rateLimits, 'seven_day'),
-  }
-  // Written only on a change, so an idle session redraws nothing.
-  if (JSON.stringify(await read($, snapshot)) !== JSON.stringify(next)) {
-    await update($, snapshot, () => next)
+type Usage = { context: { percent?: number }; rateLimits: readonly SessionRateLimit[] }
+
+const usagePart = (usage: Usage): Snapshot => ({
+  context: usage.context.percent,
+  fiveHour: toLimit(usage.rateLimits, 'five_hour'),
+  sevenDay: toLimit(usage.rateLimits, 'seven_day'),
+})
+
+/**
+ * Merges `part` into the stored snapshot, writing only on a change so an idle
+ * session redraws nothing. Never throws: this mod only displays, so a failure
+ * here must not reach another mod's chain or the session.
+ */
+async function save($: EngineInterface, part: Snapshot) {
+  try {
+    const current = await read($, snapshot)
+    const merged = { ...current, ...part }
+    if (JSON.stringify(current) !== JSON.stringify(merged)) {
+      await update($, snapshot, value => ({ ...value, ...part }))
+    }
+  } catch {
+    // Keep the last figures on screen.
   }
 }
 
+async function readModel($: EngineInterface): Promise<Snapshot> {
+  try {
+    const id = await $.session.model()
+    return { model: id ? modelName(id) : undefined }
+  } catch {
+    return {}
+  }
+}
+
+// Every hook passes the event on unchanged and first, so other mods and the
+// engine see exactly what they would without this mod; it only reads.
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     const result = await next(e)
-    await refresh($)
-    // A model switch raises no measurement, so look again every few seconds.
-    $.clock.every(3000, () => refresh($))
+    const usage = await $.session.usage().catch(() => undefined)
+    await save($, { ...(await readModel($)), ...(usage ? usagePart(usage) : {}) })
+    // A model switch raises no event, so only the model is read on a timer;
+    // the usage figures come with each `session.measure` and cost no call.
+    $.clock.every(3000, async () => save($, await readModel($)))
     return result
   })
 
   on('session.measure', async ($, e, next) => {
-    await refresh($)
-    return next(e)
+    const result = await next(e)
+    await save($, usagePart(e))
+    return result
   })
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {

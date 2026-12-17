@@ -8,8 +8,11 @@ $noneMark = "$settings.usage-bar.none"
 $current = "$settings.before-restore"
 
 if (-not (Test-Path $backup) -and -not (Test-Path $noneMark)) {
-    Write-Host "설치 기록이 없습니다. 되돌릴 것이 없습니다."
-    exit 1
+    Write-Host "[안내] 이 PC에는 usage-bar 를 설치한 이력이 없습니다."
+    Write-Host ""
+    Write-Host "  - 아직 설치하지 않았거나, '설치 및 제거.cmd'로 이미 제거했다면 되돌릴 것이 없습니다."
+    Write-Host "  - 설정은 아무것도 바꾸지 않았습니다."
+    exit 0
 }
 
 if (Test-Path $settings) {

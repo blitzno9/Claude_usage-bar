@@ -1,3 +1,4 @@
+import type { SessionMeasureInput } from 'claude-code'
 import { expect, test } from 'claude-code/testing'
 
 const BAND = {
@@ -22,21 +23,26 @@ test('shows -- before any value arrives', async ($, on) => {
   await ui.unmount()
 })
 
+const START = { cwd: '/', surface: 'desktop', isInteractive: true } as const
+
 test('shows the model and the figures', async ($, on) => {
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('session.model', () => ({ value: 'claude-sonnet-5-5' }))
   on('session.usage', () => ({
-    value: {
-      startedAt: 0,
-      context: { window: 200000, percent: 42 },
-      rateLimits: [
-        { kind: 'five_hour', percentUsed: 75.5, resetsAt: '2026-12-17T10:00:00Z' },
-        { kind: 'seven_day', percentUsed: 93 },
-      ],
-    },
+    value: { startedAt: 0, context: { window: 200000, percent: 10 }, rateLimits: [] },
   }))
   on('session.measure', (_, e) => ({ changed: e.changed }))
 
-  await $.session.measure({ context: { window: 200000 }, rateLimits: [], changed: ['context'] })
+  await $.session.start(START)
+  // A later measurement brings new figures without another usage call.
+  await $.session.measure({
+    context: { window: 200000, percent: 42 },
+    rateLimits: [
+      { kind: 'five_hour', percentUsed: 75.5, resetsAt: '2026-12-17T10:00:00Z' },
+      { kind: 'seven_day', percentUsed: 93 },
+    ],
+    changed: ['context', 'rateLimits'],
+  })
 
   for (const surface of ['terminal', 'desktop'] as const) {
     const ui = await $.ui.mount({ ...BAND, surface })
@@ -46,4 +52,38 @@ test('shows the model and the figures', async ($, on) => {
     expect(await ui.find({ type: 'Text', text: /7일 93%/ })).toBeDefined()
     await ui.unmount()
   }
+})
+
+test('passes events on unchanged, even when its own reads fail', async ($, on) => {
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('session.model', () => {
+    throw new Error('no model')
+  })
+  on('session.usage', () => {
+    throw new Error('no usage')
+  })
+  let seen: unknown
+  on('session.measure', (_, e) => {
+    seen = e
+    return { changed: e.changed }
+  })
+
+  expect(await $.session.start(START)).toEqual({ cwd: '/' })
+  const input: SessionMeasureInput = { context: { window: 100, percent: 5 }, rateLimits: [], changed: ['context'] }
+  expect(await $.session.measure(input)).toEqual({ changed: ['context'] })
+  expect(seen).toEqual(input)
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  expect(await ui.find({ type: 'Text', text: /컨텍스트 5%/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('leaves the band to a survey', async ($, on) => {
+  on('ui.render', ($, e) => {
+    const { Text } = $.ui.resolve(e)
+    return <Text>survey</Text>
+  })
+  const ui = await $.ui.mount({ ...BAND, props: { ...BAND.props, hasSurvey: true }, surface: 'desktop' })
+  expect(await ui.find({ type: 'Text', text: /컨텍스트/ })).toBeUndefined()
+  await ui.unmount()
 })
