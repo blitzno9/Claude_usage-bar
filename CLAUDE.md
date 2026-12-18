@@ -12,7 +12,7 @@ Sonnet 5.5 | 컨텍스트 42% | 5시간 75% (리셋 19:00) | 7일 93% (리셋 12
 - 표시 항목: 모델명 | 컨텍스트 사용량 % | 5시간 한도 % (리셋 시각) | 7일 한도 % (리셋 시각)
 - 색상: 70% 미만 초록(`success`), 70~89% 노랑(`warning`), 90% 이상 빨강(`error`)
 - 값을 아직 못 받았으면 `--` (회색)
-- 일반 채팅 탭과 웹·모바일 채팅에는 표시할 수 없다 (mod는 Claude Code 세션에서만 실행된다).
+- 일반 채팅 탭과 웹·모바일 채팅에는 표시할 수 없다 (mod는 Claude Code 세션에서만 실행된다). 클라우드 Code 세션에서는 뜬다(아래 "클라우드 세션").
 
 ## 구조
 
@@ -24,6 +24,7 @@ Sonnet 5.5 | 컨텍스트 42% | 5시간 75% (리셋 19:00) | 7일 93% (리셋 12
 | `hooks/register.tsx` | 본체. `session.start`·`session.measure`에서 `$.session.model()`·`$.session.usage()`를 읽어 `$.state`에 저장하고, `ui.render` `AbovePrompt`에서 그린다. 모델 변경은 `session.measure`가 안 떠서 3초마다 다시 읽는다 |
 | `hooks/register.test.tsx` | `claude plugin test`용 테스트 |
 | `types/index.d.ts` | `$.state` 계약 (`usagebar-cc-ljm.snapshot`) |
+| `scripts/cloud-setup.sh` | 클라우드 환경 설정 스크립트의 원본 (아래 "클라우드 세션") |
 | `설치 및 제거.cmd` / `복구.cmd` | 더블클릭 실행 파일. 실제 동작은 `scripts/install.ps1`, `scripts/restore.ps1` |
 
 API 타입은 엔진이 `.claude-plugin/types/`에 자동으로 쓴다(git 제외). 바꿀 때는 `plugin-authoring` 스킬을 먼저 불러 읽는다.
@@ -41,6 +42,17 @@ API 타입은 엔진이 `.claude-plugin/types/`에 자동으로 쓴다(git 제�
 - 설치·복구 후에는 Claude 앱을 완전히 종료했다 다시 켜야 적용된다.
 - 두 설치 방식(설치 및 제거.cmd, 플러그인 설치)을 같이 쓰면 mod가 두 번 로드된다. 한 PC에는 하나만.
 
+## 클라우드 세션
+
+`CLAUDE_CODE_PLUGIN_DIRS`는 프로세스 환경이나 `~/.claude/settings.json`에서만 읽는다(프로젝트 설정은 안 읽음).
+클라우드 컨테이너에는 이 파일이 없으므로 클라우드 환경의 설정 스크립트로 등록한다.
+
+- **Default 환경**: `scripts/cloud-setup.sh`와 같은 스크립트가 들어 있다. GitHub `main`을 `~/.claude/usagebar-cc-ljm`에 받아 등록하므로
+  어떤 저장소의 세션에도 뜬다. `main`에 올린 것이 다음 세션부터 바로 쓰이니, 올리기 전에 테스트를 꼭 돌린다.
+- **Claude_usage-bar 환경**: 세션에 받은 저장소 폴더(`$PWD/Claude_usage-bar`)를 등록한다. 브랜치에서 고친 mod를 시험할 때 쓴다.
+- 스크립트를 바꾸면 이 파일과 환경 설정을 같이 고친다. 설정 스크립트 한 줄은 200자까지다.
+- 저장소 프로젝트 설정(`.claude/settings.json`)에 플러그인을 켜는 방식은 쓰지 않는다. PC에서 이 폴더를 열면 두 번 로드된다.
+
 ## 수정하고 확인하기
 
 ```powershell
@@ -56,7 +68,9 @@ claude plugin test .
 
 ## GitHub에 올리기
 
-저장소: `blitzno9/Claude_usage-bar` (**비공개**), 브랜치 `main`.
+저장소: `blitzno9/Claude_usage-bar` (**공개**, 2026-12-18 전환), 브랜치 `main`.
+쓰기는 소유자만 할 수 있다. `main`에는 규칙 `base branch guard`(삭제·강제 푸시 금지)가 켜져 있다.
+공개 저장소이므로 커밋에 개인 정보(실명 이메일, PC 사용자 폴더 경로)가 들어가지 않게 한다.
 
 1. 올리기 전에 `plugin-authoring` 스킬의 `scan_secrets` 도구로 폴더를 검사한다. 걸리는 파일은 열지 말고 사용자에게 묻는다.
 2. 이 저장소의 커밋 작성자는 저장소 단위로 설정한다. 새로 받은 PC에서는 다시 설정해야 한다:
@@ -80,6 +94,8 @@ claude plugin test .
 
 - mod 이름은 사용자가 정한 `usagebar-cc-ljm`. `claude`로 시작하는 이름은 예약돼 있어 쓸 수 없고, 소문자·숫자·하이픈만 쓴다(kebab-case).
   예전 이름: `usage-bar` → `LJM-UsageBar-CC` → `usagebar-cc-ljm`.
+- 예전 이름 인식 코드는 지우지 않는다(사용자 결정). 이름을 또 바꿀 때는 `scripts/install.ps1`의 이름 목록(`Test-UsageBarEntry`)에
+  새 이름을 넣고 **지금 이름도 남긴다**. 빼면 예전 이름으로 설치된 PC에서 두 개가 함께 로드된다.
 - 백업 파일 이름(`settings.json.usage-bar.bak`/`.none`)은 예전 이름 그대로 둔다. 이미 설치한 PC의 복구가 계속 되게 하기 위해서다.
 
 - Windows PowerShell 5.1은 BOM 없는 UTF-8 `.ps1`의 한글을 깨뜨린다. `scripts/*.ps1`은 **BOM 있는 UTF-8**로 저장한다.
