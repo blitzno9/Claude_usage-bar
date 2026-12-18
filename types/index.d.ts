@@ -18,6 +18,8 @@ export type UpdateInfo = {
   status: 'idle' | 'updating' | 'done' | 'failed'
   /** The release `status` is about; a status for another one is ignored. */
   target?: string
+  /** True where the plugin folder is watched, so an update loads in this session. */
+  reloadsInSession?: boolean
   message?: string
 }
 

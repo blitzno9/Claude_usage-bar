@@ -52,7 +52,10 @@ async function readCurrentVersion($: EngineInterface) {
   try {
     const manifest = JSON.parse(await $.fs.read(`${$.plugin.root}/.claude-plugin/plugin.json`))
     const version = parseVersion(manifest.version) ? `v${String(manifest.version).replace(/^v/, '')}` : undefined
-    await update($, updateInfo, info => ({ ...info, current: version }))
+    // A watched plugin folder (the cloud setup turns it on) reloads the mod
+    // in this session once the update has changed its files.
+    const reloadsInSession = (await $.env.get('CLAUDE_CODE_PLUGIN_DIR_WATCH').catch(() => undefined)) === '1'
+    await update($, updateInfo, info => ({ ...info, current: version, reloadsInSession }))
   } catch {
     // No version shown.
   }
@@ -204,7 +207,11 @@ export const register: Register = on => {
     const right = (
       <Box flexDirection="row">
         {status === 'updating' && <Text dimColor>업데이트 중… </Text>}
-        {status === 'done' && <Text color="success">{latest} 받음 · 다시 시작하면 적용 </Text>}
+        {status === 'done' && (
+          <Text color="success">
+            {latest} 받음 · {info.reloadsInSession ? '곧 적용됩니다' : '다시 시작하면 적용'}{' '}
+          </Text>
+        )}
         {canUpdate && status !== 'updating' && (
           <Button
             key="update"

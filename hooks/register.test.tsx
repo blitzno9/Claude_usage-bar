@@ -172,7 +172,7 @@ test('a newer release shows a button that updates', async ($, on) => {
   await clock.settle()
   expect(world.calls.some(args => args[0] === '-Apply' && args[1] === 'v0.2.0')).toBe(true)
   expect(await ui.find({ key: 'update' })).toBeUndefined()
-  expect(await ui.find({ type: 'Text', text: /v0\.2\.0 받음/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /v0\.2\.0 받음 · 다시 시작하면 적용/ })).toBeDefined()
   await ui.unmount()
 })
 
@@ -229,6 +229,22 @@ test('once the new version is loaded in the same session, the band shows it and 
   await $.session.start(START) // stands for the 6-hour check
   await clock.settle()
   expect((await ui.find({ key: 'update' }))?.text).toMatch(/^업데이트 v0\.1\.5$/)
+  await ui.unmount()
+})
+
+test('where the plugin folder is watched, the band says the update applies soon', async ($, on) => {
+  const clock = mock.clock(on)
+  const world = updaterWorld(on, '0.1.4')
+  world.answers['-Check'] = 'LATEST v0.1.5'
+  on('env.get', (_, e) => ({ value: e.name === 'CLAUDE_CODE_PLUGIN_DIR_WATCH' ? '1' : undefined }))
+  await $.session.start(START)
+  await clock.settle()
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await ui.press({ key: 'update' })
+  await clock.settle()
+  expect(await ui.find({ type: 'Text', text: /v0\.1\.5 받음 · 곧 적용됩니다/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /다시 시작/ })).toBeUndefined()
   await ui.unmount()
 })
 
