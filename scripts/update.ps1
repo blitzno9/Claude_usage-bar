@@ -3,7 +3,7 @@
 #   -Apply <tag>   그 태그로 이 폴더를 업데이트하고 "OK <안내>" 한 줄을 출력합니다.
 # 실패하면 "ERR <이유>" 한 줄을 출력하고 종료 코드 1로 끝납니다.
 # 설치 방식에 따라 업데이트 방법이 다릅니다.
-#   git 저장소(gh repo clone 등)   : fetch 후 그 태그로 fast-forward. 수정 중인 파일이 있으면 멈춥니다.
+#   git 저장소(git clone 등)      : fetch 후 그 태그로 fast-forward. 수정 중인 파일이 있으면 멈춥니다.
 #   플러그인 설치(plugins\cache)    : claude plugin update
 #   ZIP 으로 받은 폴더              : 릴리스 ZIP 을 받아 이 폴더에 덮어씁니다.
 
@@ -19,7 +19,12 @@ $pluginId = 'usagebar-cc-ljm@claude-usage-bar'
 $marketplace = 'claude-usage-bar'
 $modDir = Split-Path $PSScriptRoot -Parent
 
-# 앱이 프로그램 설치 전에 켜졌어도 git, gh 를 찾을 수 있게 PATH 를 다시 읽습니다.
+# 공개 저장소라 로그인 없이 웹 주소로 확인하고 받습니다. Windows PowerShell 5.1 은 TLS 1.2 를 직접 켜야 합니다.
+[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+$ProgressPreference = 'SilentlyContinue'
+$headers = @{ 'User-Agent' = 'usagebar-cc-ljm-updater' }
+
+# 앱이 프로그램 설치 전에 켜졌어도 git, claude 를 찾을 수 있게 PATH 를 다시 읽습니다.
 $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
 
 function Exit-With([string]$kind, [string]$message, [int]$code) {
@@ -34,10 +39,13 @@ function Invoke-Native([string]$exe, [string[]]$arguments) {
 
 try {
     if ($Check) {
-        if (-not (Get-Command gh -ErrorAction SilentlyContinue)) { Exit-With 'ERR' 'GitHub CLI(gh)가 설치되어 있지 않습니다.' 1 }
-        $r = Invoke-Native 'gh' @('api', "repos/$repo/releases/latest", '--jq', '.tag_name')
-        if ($r.Code -ne 0 -or -not $r.Text) { Exit-With 'ERR' '최신 버전을 확인하지 못했습니다. gh auth login 상태를 확인하세요.' 1 }
-        Exit-With 'LATEST' $r.Text 0
+        try {
+            $release = Invoke-RestMethod -UseBasicParsing -TimeoutSec 30 -Headers $headers -Uri "https://api.github.com/repos/$repo/releases/latest"
+        } catch {
+            Exit-With 'ERR' "최신 버전을 확인하지 못했습니다: $($_.Exception.Message)" 1
+        }
+        if (-not $release.tag_name) { Exit-With 'ERR' '최신 릴리스가 없습니다.' 1 }
+        Exit-With 'LATEST' $release.tag_name 0
     }
 
     if (-not $Apply) { Exit-With 'ERR' '사용법: update.ps1 -Check 또는 -Apply <tag>' 1 }
@@ -72,13 +80,15 @@ try {
     }
 
     # ---------- ZIP 으로 받은 폴더인 경우 ----------
-    if (-not (Get-Command gh -ErrorAction SilentlyContinue)) { Exit-With 'ERR' 'GitHub CLI(gh)가 있어야 ZIP 설치본을 업데이트할 수 있습니다.' 1 }
     $work = Join-Path ([IO.Path]::GetTempPath()) ("usagebar-update-" + [Guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Force $work | Out-Null
     try {
         $zip = Join-Path $work 'release.zip'
-        $r = Invoke-Native 'gh' @('release', 'download', $Apply, '--repo', $repo, '--archive', 'zip', '--output', $zip)
-        if ($r.Code -ne 0) { Exit-With 'ERR' "릴리스를 받지 못했습니다: $($r.Text)" 1 }
+        try {
+            Invoke-WebRequest -UseBasicParsing -TimeoutSec 300 -Headers $headers -OutFile $zip -Uri "https://github.com/$repo/archive/refs/tags/$Apply.zip"
+        } catch {
+            Exit-With 'ERR' "릴리스를 받지 못했습니다: $($_.Exception.Message)" 1
+        }
         $unzipped = Join-Path $work 'x'
         Expand-Archive -Path $zip -DestinationPath $unzipped -Force
         $top = Get-ChildItem $unzipped -Directory | Select-Object -First 1

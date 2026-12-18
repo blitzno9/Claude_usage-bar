@@ -72,9 +72,9 @@ claude plugin test .
 - 표시줄 오른쪽에 `plugin.json`의 버전을 `vX.Y.Z`로 보이고, GitHub 최신 릴리스가 더 높으면 `업데이트 vX.Y.Z` 버튼을 보인다.
 - 확인·업데이트는 `scripts/update.ps1`가 한다(mod는 `$.process.run`으로 `powershell.exe -File`을 부른다).
   - `-Check` → `LATEST vX.Y.Z` 한 줄, `-Apply vX.Y.Z` → `OK <안내>` 한 줄, 실패는 `ERR <이유>`(종료 코드 1).
-  - 앱이 gh·git 설치 전에 켜졌을 수 있어 스크립트가 PATH를 레지스트리에서 다시 읽는다. 한글이 깨지지 않게 출력은 UTF-8.
+  - 확인은 `api.github.com`의 `releases/latest`를 로그인 없이 읽는다(gh 불필요, PS 5.1이라 TLS 1.2를 켠다). 앱이 git 설치 전에 켜졌을 수 있어 PATH를 레지스트리에서 다시 읽는다. 출력은 UTF-8.
   - 설치 방식별: `plugins\cache` 경로면 `claude plugin update`, `.git`이 있으면 fetch 후 태그로 `merge --ff-only`(수정 중이면 거부),
-    그 밖(ZIP)은 `gh release download --archive zip` 후 robocopy로 덮어쓰기(사용자 파일은 지우지 않음).
+    그 밖(ZIP)은 `github.com/<repo>/archive/refs/tags/<tag>.zip`을 받아 robocopy로 덮어쓰기(사용자 파일은 지우지 않음).
 - mod 쪽: 확인은 `$.clock.after(0)`로 시작 경로 밖에서, 그 뒤 6시간마다. 버튼은 `$.clock.after(0)`로 누르기 처리 밖에서 업데이트한다.
   상태는 `$.state`의 `usagebar-cc-ljm.update`(`current`, `latest`, `status`, `message`). 업데이트 뒤에는 앱 재시작이 필요하다.
 - 이 PC의 개발 폴더는 git 저장소라 `main`이 최신 태그보다 앞서 있으면 버튼으로 업데이트되지 않는다(정상).
