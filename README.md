@@ -75,8 +75,10 @@ claude plugin install usagebar-cc-ljm --marketplace blitzno9/Claude_usage-bar
 2. **Setup script**에 [`scripts/cloud-setup.sh`](scripts/cloud-setup.sh) 내용을 넣고 저장합니다.
 3. 그 환경으로 새 세션을 엽니다. 어떤 저장소로 열어도 입력창 위에 표시줄이 뜹니다.
 
-- 스크립트는 세션이 시작될 때마다 GitHub의 `main`을 받아 `~/.claude/usagebar-cc-ljm`에 두고,
-  `~/.claude/settings.json`의 `CLAUDE_CODE_PLUGIN_DIRS`에 등록합니다. `main`에 올린 수정은 다음 세션부터 반영됩니다.
+- 스크립트 맨 위의 `V=v0.1.3`처럼 적은 **릴리스 버전**을 받아 `~/.claude/usagebar-cc-ljm`에 두고,
+  `~/.claude/settings.json`의 `CLAUDE_CODE_PLUGIN_DIRS`에 등록합니다. 새 릴리스가 나와도 저절로 바뀌지 않습니다.
+- 더 새 릴리스가 있으면 표시줄에 **`업데이트 vX.Y.Z`** 버튼이 나타납니다. 누르면 그 세션의 mod를 새 버전으로 바꿉니다.
+  클라우드 컨테이너는 세션마다 새로 만들어지므로, 다음 세션부터도 그 버전을 쓰려면 설정 스크립트의 `V`를 그 버전으로 바꿔 저장합니다.
 - 받기에 실패해도 세션은 그대로 시작됩니다(표시줄만 안 뜹니다).
 - mod를 고치며 시험할 때는 이 저장소를 받은 세션에서 저장소 폴더 자체를 등록하는 환경을 따로 두면 편합니다.
 

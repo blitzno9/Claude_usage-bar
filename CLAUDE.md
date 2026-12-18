@@ -26,7 +26,7 @@ Sonnet 5.5 | 컨텍스트 42% | 5시간 75% (리셋 19:00) | 7일 93% (리셋 12
 | `types/index.d.ts` | `$.state` 계약 (`usagebar-cc-ljm.snapshot`) |
 | `scripts/cloud-setup.sh` | 클라우드 환경 설정 스크립트의 원본 (아래 "클라우드 세션") |
 | `설치 및 제거.cmd` / `복구.cmd` | 더블클릭 실행 파일. 실제 동작은 `scripts/install.ps1`, `scripts/restore.ps1` |
-| `scripts/update.ps1` | 최신 릴리스 확인과 업데이트. 표시줄의 업데이트 버튼이 부른다 |
+| `scripts/update.ps1` / `scripts/update.sh` | 최신 릴리스 확인과 업데이트(Windows / 리눅스·클라우드). 표시줄의 업데이트 버튼이 부른다. `.sh`는 `.gitattributes`로 LF 고정 |
 
 API 타입은 엔진이 `.claude-plugin/types/`에 자동으로 쓴다(git 제외). 바꿀 때는 `plugin-authoring` 스킬을 먼저 불러 읽는다.
 
@@ -48,8 +48,9 @@ API 타입은 엔진이 `.claude-plugin/types/`에 자동으로 쓴다(git 제�
 `CLAUDE_CODE_PLUGIN_DIRS`는 프로세스 환경이나 `~/.claude/settings.json`에서만 읽는다(프로젝트 설정은 안 읽음).
 클라우드 컨테이너에는 이 파일이 없으므로 클라우드 환경의 설정 스크립트로 등록한다.
 
-- **Default 환경**: `scripts/cloud-setup.sh`와 같은 스크립트가 들어 있다. GitHub `main`을 `~/.claude/usagebar-cc-ljm`에 받아 등록하므로
-  어떤 저장소의 세션에도 뜬다. `main`에 올린 것이 다음 세션부터 바로 쓰이니, 올리기 전에 테스트를 꼭 돌린다.
+- **Default 환경**: `scripts/cloud-setup.sh`와 같은 스크립트가 들어 있다. 맨 위 `V`에 적은 **릴리스 태그**만 `~/.claude/usagebar-cc-ljm`에 받아 등록하므로
+  어떤 저장소의 세션에도 뜨고, `main`에 올린 것은 클라우드에 바로 퍼지지 않는다. 더 높은 릴리스가 있으면 표시줄에 업데이트 버튼이 뜨고,
+  누르면 `scripts/update.sh`가 그 세션의 폴더를 그 태그로 바꾼다. 컨테이너는 세션마다 새로 만들어지므로 계속 쓰려면 사용자가 `V`를 바꾼다.
 - **Claude_usage-bar 환경**: 세션에 받은 저장소 폴더(`$PWD/Claude_usage-bar`)를 등록한다. 브랜치에서 고친 mod를 시험할 때 쓴다.
 - 스크립트를 바꾸면 이 파일과 환경 설정을 같이 고친다. 설정 스크립트 한 줄은 200자까지다.
 - 저장소 프로젝트 설정(`.claude/settings.json`)에 플러그인을 켜는 방식은 쓰지 않는다. PC에서 이 폴더를 열면 두 번 로드된다.
@@ -70,7 +71,7 @@ claude plugin test .
 ## 버전과 업데이트 (사용자 요구사항)
 
 - 표시줄 오른쪽에 `plugin.json`의 버전을 `vX.Y.Z`로 보이고, GitHub 최신 릴리스가 더 높으면 `업데이트 vX.Y.Z` 버튼을 보인다.
-- 확인·업데이트는 `scripts/update.ps1`가 한다(mod는 `$.process.run`으로 `powershell.exe -File`을 부른다).
+- 확인·업데이트는 `scripts/update.ps1`(Windows)·`scripts/update.sh`(리눅스, `git ls-remote`로 태그 확인)가 한다. mod의 `updaterArgv`가 루트 경로 모양으로 고른다.
   - `-Check` → `LATEST vX.Y.Z` 한 줄, `-Apply vX.Y.Z` → `OK <안내>` 한 줄, 실패는 `ERR <이유>`(종료 코드 1).
   - 확인은 `api.github.com`의 `releases/latest`를 로그인 없이 읽는다(gh 불필요, PS 5.1이라 TLS 1.2를 켠다). 앱이 git 설치 전에 켜졌을 수 있어 PATH를 레지스트리에서 다시 읽는다. 출력은 UTF-8.
   - 설치 방식별: `plugins\cache` 경로면 `claude plugin update`, `.git`이 있으면 fetch 후 태그로 `merge --ff-only`(수정 중이면 거부),

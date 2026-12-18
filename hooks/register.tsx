@@ -26,13 +26,22 @@ export function isNewer(latest: string | undefined, current: string | undefined)
   return false
 }
 
-/** Runs `scripts/update.ps1` and reads its one-line answer: `LATEST v…`, `OK …` or `ERR …`. */
+/**
+ * The command that runs the updater: `update.ps1` on Windows, `update.sh`
+ * elsewhere (a cloud session's Linux container). A Windows root has a drive
+ * letter or a `\`; any other is POSIX.
+ */
+export function updaterArgv(root: string, args: readonly string[]): string[] {
+  if (/^[A-Za-z]:|\\/.test(root)) {
+    const script = `${root}\\scripts\\update.ps1`
+    return ['powershell.exe', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script, ...args]
+  }
+  return ['sh', `${root}/scripts/update.sh`, ...args]
+}
+
+/** Runs the updater and reads its one-line answer: `LATEST v…`, `OK …` or `ERR …`. */
 async function runUpdater($: EngineInterface, args: string[], timeoutMs: number) {
-  const script = `${$.plugin.root}\\scripts\\update.ps1`
-  const { stdout } = await $.process.run(
-    ['powershell.exe', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script, ...args],
-    { cwd: $.plugin.root, timeoutMs },
-  )
+  const { stdout } = await $.process.run(updaterArgv($.plugin.root, args), { cwd: $.plugin.root, timeoutMs })
   const line = stdout.trim().split(/\r?\n/).pop() ?? ''
   const space = line.indexOf(' ')
   return space < 0 ? { kind: line, text: '' } : { kind: line.slice(0, space), text: line.slice(space + 1) }
@@ -189,7 +198,7 @@ export const register: Register = on => {
     const right = (
       <Box flexDirection="row">
         {status === 'updating' && <Text dimColor>업데이트 중… </Text>}
-        {status === 'done' && <Text color="success">{latest} 받음 · 앱을 다시 시작하세요 </Text>}
+        {status === 'done' && <Text color="success">{latest} 받음 · 다시 시작하면 적용 </Text>}
         {canUpdate && status !== 'updating' && (
           <Button
             key="update"

@@ -1,5 +1,6 @@
 import type { On, SessionMeasureInput } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
+import { updaterArgv } from './register'
 
 const BAND = {
   plugin: 'usagebar-cc-ljm',
@@ -132,7 +133,7 @@ function updaterWorld(on: On, version: string) {
   on('session.usage', () => ({ value: { startedAt: 0, context: { window: 100 }, rateLimits: [] } }))
   on('fs.read', () => ({ value: JSON.stringify({ name: 'usagebar-cc-ljm', version }) }))
   on('process.run', (_, e) => {
-    const args = e.argv.slice(e.argv.indexOf('-File') + 2)
+    const args = e.argv.slice(e.argv.findIndex(a => a === '-Check' || a === '-Apply'))
     calls.push(args)
     const stdout = (answers[args[0] ?? ''] ?? 'ERR ?') + '\n'
     return { value: { exitCode: 0, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
@@ -200,6 +201,17 @@ test('an older or equal release shows no button', async ($, on) => {
   expect(await ui.find({ key: 'update' })).toBeUndefined()
   expect(await ui.find({ type: 'Text', text: /^v0\.2\.0$/ })).toBeDefined()
   await ui.unmount()
+})
+
+test('runs update.sh in a Linux cloud container and update.ps1 on Windows', () => {
+  expect(updaterArgv('/root/.claude/usagebar-cc-ljm', ['-Check'])).toEqual([
+    'sh',
+    '/root/.claude/usagebar-cc-ljm/scripts/update.sh',
+    '-Check',
+  ])
+  const windows = updaterArgv('C:\\mods\\usagebar-cc-ljm', ['-Apply', 'v0.1.2'])
+  expect(windows[0]).toBe('powershell.exe')
+  expect(windows.slice(-3)).toEqual(['C:\\mods\\usagebar-cc-ljm\\scripts\\update.ps1', '-Apply', 'v0.1.2'])
 })
 
 test('leaves the band to a survey', async ($, on) => {

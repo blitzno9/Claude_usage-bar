@@ -1,8 +1,10 @@
 # 클라우드 환경의 설정 스크립트(Setup script)에 넣는 내용. 세션이 시작될 때 GitHub에서 mod를 받아 등록한다.
-# 받기에 실패해도 세션은 시작되도록 마지막 줄은 true.
+# V 에 적은 릴리스 버전만 받는다. 더 새 버전이 나오면 표시줄의 업데이트 버튼으로 그 세션에서 올릴 수 있고,
+# 다음 세션부터도 그 버전을 쓰려면 V 를 바꾼다. 받기에 실패해도 세션은 시작되도록 마지막 줄은 true.
+V=v0.1.3
 D="$HOME/.claude/usagebar-cc-ljm"
 rm -rf "$D"
-if GIT_TERMINAL_PROMPT=0 git clone -q --depth 1 \
+if GIT_TERMINAL_PROMPT=0 git -c advice.detachedHead=false clone -q --depth 1 --branch "$V" \
     https://github.com/blitzno9/Claude_usage-bar.git "$D"; then
   node - "$HOME/.claude/settings.json" "$D" <<'JS'
 const fs = require("fs"), [f, d] = process.argv.slice(2);
