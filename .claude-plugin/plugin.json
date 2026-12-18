@@ -1,6 +1,6 @@
 {
   "name": "usagebar-cc-ljm",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "입력창 위에 모델명, 컨텍스트 사용량, 5시간·7일 한도를 표시",
   "types": "./types/index.d.ts"
 }
