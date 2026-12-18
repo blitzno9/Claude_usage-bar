@@ -26,6 +26,7 @@ Sonnet 5.5 | 컨텍스트 42% | 5시간 75% (리셋 19:00) | 7일 93% (리셋 12
 | `types/index.d.ts` | `$.state` 계약 (`usagebar-cc-ljm.snapshot`) |
 | `scripts/cloud-setup.sh` | 클라우드 환경 설정 스크립트의 원본 (아래 "클라우드 세션") |
 | `설치 및 제거.cmd` / `복구.cmd` | 더블클릭 실행 파일. 실제 동작은 `scripts/install.ps1`, `scripts/restore.ps1` |
+| `scripts/update.ps1` | 최신 릴리스 확인과 업데이트. 표시줄의 업데이트 버튼이 부른다 |
 
 API 타입은 엔진이 `.claude-plugin/types/`에 자동으로 쓴다(git 제외). 바꿀 때는 `plugin-authoring` 스킬을 먼저 불러 읽는다.
 
@@ -65,6 +66,25 @@ claude plugin test .
 
 설치·복구 스크립트를 시험할 때는 실제 설정을 건드리지 않도록 `USERPROFILE`을 임시 폴더로 바꾼 별도 PowerShell에서 실행한다.
 플러그인 설치 명령은 `CLAUDE_CONFIG_DIR`를 임시 폴더로 두고 `CLAUDE_CODE_PLUGIN_DIRS`를 지운 PowerShell에서 시험한다.
+
+## 버전과 업데이트 (사용자 요구사항)
+
+- 표시줄 오른쪽에 `plugin.json`의 버전을 `vX.Y.Z`로 보이고, GitHub 최신 릴리스가 더 높으면 `업데이트 vX.Y.Z` 버튼을 보인다.
+- 확인·업데이트는 `scripts/update.ps1`가 한다(mod는 `$.process.run`으로 `powershell.exe -File`을 부른다).
+  - `-Check` → `LATEST vX.Y.Z` 한 줄, `-Apply vX.Y.Z` → `OK <안내>` 한 줄, 실패는 `ERR <이유>`(종료 코드 1).
+  - 앱이 gh·git 설치 전에 켜졌을 수 있어 스크립트가 PATH를 레지스트리에서 다시 읽는다. 한글이 깨지지 않게 출력은 UTF-8.
+  - 설치 방식별: `plugins\cache` 경로면 `claude plugin update`, `.git`이 있으면 fetch 후 태그로 `merge --ff-only`(수정 중이면 거부),
+    그 밖(ZIP)은 `gh release download --archive zip` 후 robocopy로 덮어쓰기(사용자 파일은 지우지 않음).
+- mod 쪽: 확인은 `$.clock.after(0)`로 시작 경로 밖에서, 그 뒤 6시간마다. 버튼은 `$.clock.after(0)`로 누르기 처리 밖에서 업데이트한다.
+  상태는 `$.state`의 `usagebar-cc-ljm.update`(`current`, `latest`, `status`, `message`). 업데이트 뒤에는 앱 재시작이 필요하다.
+- 이 PC의 개발 폴더는 git 저장소라 `main`이 최신 태그보다 앞서 있으면 버튼으로 업데이트되지 않는다(정상).
+
+### 새 버전 내는 순서
+
+1. `.claude-plugin/plugin.json`의 `version`을 올린다(예: `0.2.0`). 이게 표시되는 버전이고, 비교 기준이다.
+2. 검증·테스트 후 커밋하고 `git push`.
+3. `git tag -a v0.2.0 -m "..."` → `git push origin v0.2.0` → `gh release create v0.2.0 --title "Ver 0.2.0" --notes ...`.
+   태그와 `plugin.json` 버전이 같아야 한다. 릴리스가 생기면 다른 PC들에 버튼이 나타난다.
 
 ## GitHub에 올리기
 

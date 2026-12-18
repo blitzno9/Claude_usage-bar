@@ -1,9 +1,79 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, SessionRateLimit } from 'claude-code'
 
-import type { Limit, Snapshot } from '../types'
+import type { Limit, Snapshot, UpdateInfo } from '../types'
 
 const snapshot = atom({ plugin: 'usagebar-cc-ljm', key: 'snapshot' } as const, {})
+const updateInfo = atom({ plugin: 'usagebar-cc-ljm', key: 'update' } as const, { status: 'idle' } as UpdateInfo)
+
+/** How often GitHub is asked for a newer release. */
+const CHECK_EVERY_MS = 6 * 60 * 60 * 1000
+
+/** `v1.2.3` or `1.2.3` -> [1, 2, 3]; undefined for anything else. */
+function parseVersion(text: string | undefined): number[] | undefined {
+  const match = text?.trim().match(/^v?(\d+)\.(\d+)\.(\d+)$/)
+  return match ? match.slice(1, 4).map(Number) : undefined
+}
+
+/** True when `latest` is a higher version than `current`. */
+export function isNewer(latest: string | undefined, current: string | undefined): boolean {
+  const a = parseVersion(latest)
+  const b = parseVersion(current)
+  if (!a || !b) return false
+  for (let i = 0; i < 3; i += 1) {
+    if (a[i] !== b[i]) return (a[i] ?? 0) > (b[i] ?? 0)
+  }
+  return false
+}
+
+/** Runs `scripts/update.ps1` and reads its one-line answer: `LATEST v…`, `OK …` or `ERR …`. */
+async function runUpdater($: EngineInterface, args: string[], timeoutMs: number) {
+  const script = `${$.plugin.root}\\scripts\\update.ps1`
+  const { stdout } = await $.process.run(
+    ['powershell.exe', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script, ...args],
+    { cwd: $.plugin.root, timeoutMs },
+  )
+  const line = stdout.trim().split(/\r?\n/).pop() ?? ''
+  const space = line.indexOf(' ')
+  return space < 0 ? { kind: line, text: '' } : { kind: line.slice(0, space), text: line.slice(space + 1) }
+}
+
+/** Never throws, like every read here: a failure leaves the bar as it was. */
+async function readCurrentVersion($: EngineInterface) {
+  try {
+    const manifest = JSON.parse(await $.fs.read(`${$.plugin.root}/.claude-plugin/plugin.json`))
+    const version = parseVersion(manifest.version) ? `v${String(manifest.version).replace(/^v/, '')}` : undefined
+    await update($, updateInfo, info => ({ ...info, current: version }))
+  } catch {
+    // No version shown.
+  }
+}
+
+async function checkLatest($: EngineInterface) {
+  try {
+    const { kind, text } = await runUpdater($, ['-Check'], 60_000)
+    if (kind !== 'LATEST' || !parseVersion(text)) return
+    await update($, updateInfo, info => (info.latest === text ? info : { ...info, latest: text }))
+  } catch {
+    // No network, no gh: no button, and the next check tries again.
+  }
+}
+
+async function applyUpdate($: EngineInterface) {
+  const info = await read($, updateInfo)
+  if (info.status === 'updating' || !info.latest) return
+  const tag = info.latest
+  await update($, updateInfo, (value): UpdateInfo => ({ ...value, status: 'updating', message: undefined }))
+  let next: Pick<UpdateInfo, 'status' | 'message'>
+  try {
+    const { kind, text } = await runUpdater($, ['-Apply', tag], 600_000)
+    next = kind === 'OK' ? { status: 'done', message: text } : { status: 'failed', message: text || '업데이트하지 못했습니다.' }
+  } catch {
+    next = { status: 'failed', message: '업데이트 도우미를 실행하지 못했습니다.' }
+  }
+  await update($, updateInfo, value => ({ ...value, ...next })).catch(() => undefined)
+  $.ui.toast(next.message ?? (next.status === 'done' ? '업데이트했습니다.' : '업데이트하지 못했습니다.'))
+}
 
 /** `claude-sonnet-5-5[1m]` -> `Sonnet 5.5 (1M)` */
 function modelName(id: string): string {
@@ -94,6 +164,11 @@ export const register: Register = on => {
     // one call a tick, and nothing more unless it changed. The usage figures
     // come with each `session.measure` and cost no call.
     $.clock.every(3000, () => checkModel($))
+    // The version comes from this mod's own manifest; GitHub is asked off the
+    // start's path, so a slow network never holds up the first prompt.
+    await readCurrentVersion($)
+    $.clock.after(0, () => void checkLatest($))
+    $.clock.every(CHECK_EVERY_MS, () => void checkLatest($))
     return result
   })
 
@@ -107,10 +182,32 @@ export const register: Register = on => {
     if (e.props.hasSurvey) return next(e)
 
     const { model, context, fiveHour, sevenDay } = await read($, snapshot)
-    const { Box, Text } = $.ui.resolve(e)
+    const { current, latest, status } = await read($, updateInfo)
+    const { Box, Button, Text } = $.ui.resolve(e)
+    const canUpdate = isNewer(latest, current) && status !== 'done'
+
+    const right = (
+      <Box flexDirection="row">
+        {status === 'updating' && <Text dimColor>업데이트 중… </Text>}
+        {status === 'done' && <Text color="success">{latest} 받음 · 앱을 다시 시작하세요 </Text>}
+        {canUpdate && status !== 'updating' && (
+          <Button
+            key="update"
+            variant="primary"
+            label={status === 'failed' ? `업데이트 다시 시도 ${latest}` : `업데이트 ${latest}`}
+            onPress={() => {
+              // Off the press's own dispatch: an update may take a while.
+              $.clock.after(0, () => void applyUpdate($))
+            }}
+          />
+        )}
+        <Text dimColor>{canUpdate || status === 'done' ? ' ' : ''}{current ?? ''}</Text>
+      </Box>
+    )
 
     return (
-      <Box flexDirection="row" flexWrap="wrap">
+      <Box flexDirection="row" justifyContent="space-between">
+        <Box flexDirection="row" flexWrap="wrap" flexShrink={1}>
         <Text>{model ?? '--'}</Text>
         <Text dimColor>{' | '}</Text>
         <Text>
@@ -126,6 +223,8 @@ export const register: Register = on => {
           7일 <Text color={colorOf(sevenDay?.percent)}>{percentText(sevenDay?.percent)}</Text>
           <Text dimColor> (리셋 {resetText(sevenDay?.resetsAt, true)})</Text>
         </Text>
+        </Box>
+        {right}
       </Box>
     )
   })

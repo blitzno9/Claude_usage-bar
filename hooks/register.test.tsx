@@ -1,4 +1,4 @@
-import type { SessionMeasureInput } from 'claude-code'
+import type { On, SessionMeasureInput } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
 
 const BAND = {
@@ -120,6 +120,85 @@ test('an idle tick costs one model read and no write', async ($, on) => {
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   expect(await ui.find({ type: 'Text', text: /Opus 5\.5/ })).toBeDefined()
+  await ui.unmount()
+})
+
+/** Hooks standing for the engine: a manifest at `version`, and an updater whose answers the test sets. */
+function updaterWorld(on: On, version: string) {
+  const calls: string[][] = []
+  const answers: Record<string, string> = { '-Check': 'LATEST v0.1.0', '-Apply': 'OK 업데이트했습니다.' }
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('session.model', () => ({ value: 'claude-sonnet-5-5' }))
+  on('session.usage', () => ({ value: { startedAt: 0, context: { window: 100 }, rateLimits: [] } }))
+  on('fs.read', () => ({ value: JSON.stringify({ name: 'usagebar-cc-ljm', version }) }))
+  on('process.run', (_, e) => {
+    const args = e.argv.slice(e.argv.indexOf('-File') + 2)
+    calls.push(args)
+    const stdout = (answers[args[0] ?? ''] ?? 'ERR ?') + '\n'
+    return { value: { exitCode: 0, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
+  })
+  on('ui.toast', () => ({ value: undefined }))
+  return { calls, answers }
+}
+
+test('shows its version at the right, and no button when up to date', async ($, on) => {
+  const clock = mock.clock(on)
+  updaterWorld(on, '0.1.0')
+  await $.session.start(START)
+  await clock.settle()
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  expect(await ui.find({ type: 'Text', text: /^v0\.1\.0$/ })).toBeDefined()
+  expect(await ui.find({ key: 'update' })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('a newer release shows a button that updates', async ($, on) => {
+  const clock = mock.clock(on)
+  const world = updaterWorld(on, '0.1.0')
+  world.answers['-Check'] = 'LATEST v0.2.0'
+  await $.session.start(START)
+  await clock.settle()
+
+  for (const surface of ['terminal', 'desktop'] as const) {
+    const ui = await $.ui.mount({ ...BAND, surface })
+    expect(await ui.find({ key: 'update' })).toBeDefined()
+    await ui.unmount()
+  }
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await ui.press({ key: 'update' })
+  await clock.settle()
+  expect(world.calls.some(args => args[0] === '-Apply' && args[1] === 'v0.2.0')).toBe(true)
+  expect(await ui.find({ key: 'update' })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /v0\.2\.0 받음/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('a failed update offers to try again', async ($, on) => {
+  const clock = mock.clock(on)
+  const world = updaterWorld(on, '0.1.0')
+  world.answers['-Check'] = 'LATEST v0.2.0'
+  world.answers['-Apply'] = 'ERR 수정 중인 파일이 있어 업데이트를 멈췄습니다.'
+  await $.session.start(START)
+  await clock.settle()
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await ui.press({ key: 'update' })
+  await clock.settle()
+  expect((await ui.find({ key: 'update' }))?.text).toMatch(/다시 시도/)
+  await ui.unmount()
+})
+
+test('an older or equal release shows no button', async ($, on) => {
+  const clock = mock.clock(on)
+  const world = updaterWorld(on, '0.2.0')
+  world.answers['-Check'] = 'LATEST v0.1.9'
+  await $.session.start(START)
+  await clock.settle()
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  expect(await ui.find({ key: 'update' })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /^v0\.2\.0$/ })).toBeDefined()
   await ui.unmount()
 })
 
