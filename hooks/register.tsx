@@ -70,9 +70,9 @@ async function checkLatest($: EngineInterface) {
 
 async function applyUpdate($: EngineInterface) {
   const info = await read($, updateInfo)
-  if (info.status === 'updating' || !info.latest) return
+  if (!info.latest || (info.status === 'updating' && info.target === info.latest)) return
   const tag = info.latest
-  await update($, updateInfo, (value): UpdateInfo => ({ ...value, status: 'updating', message: undefined }))
+  await update($, updateInfo, (value): UpdateInfo => ({ ...value, status: 'updating', target: tag, message: undefined }))
   let next: Pick<UpdateInfo, 'status' | 'message'>
   try {
     const { kind, text } = await runUpdater($, ['-Apply', tag], 600_000)
@@ -191,9 +191,15 @@ export const register: Register = on => {
     if (e.props.hasSurvey) return next(e)
 
     const { model, context, fiveHour, sevenDay } = await read($, snapshot)
-    const { current, latest, status } = await read($, updateInfo)
+    const info = await read($, updateInfo)
+    const { current, latest } = info
     const { Box, Button, Text } = $.ui.resolve(e)
-    const canUpdate = isNewer(latest, current) && status !== 'done'
+    // Once the new version is loaded (a reload in the same session, or a
+    // restart), `current` catches up with `latest` and the update's own
+    // status no longer applies; nor does one that was for another release.
+    const pending = isNewer(latest, current)
+    const status = pending && info.target === latest ? info.status : 'idle'
+    const canUpdate = pending && status !== 'done'
 
     const right = (
       <Box flexDirection="row">

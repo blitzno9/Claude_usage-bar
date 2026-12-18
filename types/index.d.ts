@@ -16,6 +16,8 @@ export type UpdateInfo = {
   current?: string
   latest?: string
   status: 'idle' | 'updating' | 'done' | 'failed'
+  /** The release `status` is about; a status for another one is ignored. */
+  target?: string
   message?: string
 }
 

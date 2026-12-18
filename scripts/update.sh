@@ -57,4 +57,9 @@ else
   # 클라우드 설정 스크립트가 받은 폴더(태그 하나만 받은 상태): 그 태그로 바꿉니다.
   git -C "$DIR" checkout -q "refs/tags/$tag" 2>/dev/null || err "$tag 로 바꾸지 못했습니다."
 fi
-ok "$tag 로 업데이트했습니다. 새 세션부터 적용됩니다. 클라우드에서 계속 쓰려면 설정 스크립트의 V 를 $tag 로 바꾸세요."
+if [ "$CLAUDE_CODE_PLUGIN_DIR_WATCH" = 1 ]; then
+  when="이 세션에 곧 적용됩니다"
+else
+  when="새 세션부터 적용됩니다"
+fi
+ok "$tag 로 업데이트했습니다. $when. 다음 클라우드 세션에서도 쓰려면 설정 스크립트의 V 를 $tag 로 바꾸세요."

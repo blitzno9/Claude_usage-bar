@@ -125,13 +125,13 @@ test('an idle tick costs one model read and no write', async ($, on) => {
 })
 
 /** Hooks standing for the engine: a manifest at `version`, and an updater whose answers the test sets. */
-function updaterWorld(on: On, version: string) {
+function updaterWorld(on: On, version: string | (() => string)) {
   const calls: string[][] = []
   const answers: Record<string, string> = { '-Check': 'LATEST v0.1.0', '-Apply': 'OK 업데이트했습니다.' }
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('session.model', () => ({ value: 'claude-sonnet-5-5' }))
   on('session.usage', () => ({ value: { startedAt: 0, context: { window: 100 }, rateLimits: [] } }))
-  on('fs.read', () => ({ value: JSON.stringify({ name: 'usagebar-cc-ljm', version }) }))
+  on('fs.read', () => ({ value: JSON.stringify({ name: 'usagebar-cc-ljm', version: typeof version === 'string' ? version : version() }) }))
   on('process.run', (_, e) => {
     const args = e.argv.slice(e.argv.findIndex(a => a === '-Check' || a === '-Apply'))
     calls.push(args)
@@ -200,6 +200,35 @@ test('an older or equal release shows no button', async ($, on) => {
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   expect(await ui.find({ key: 'update' })).toBeUndefined()
   expect(await ui.find({ type: 'Text', text: /^v0\.2\.0$/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('once the new version is loaded in the same session, the band shows it and nothing else', async ($, on) => {
+  const clock = mock.clock(on)
+  let version = '0.1.3'
+  const world = updaterWorld(on, () => version)
+  world.answers['-Check'] = 'LATEST v0.1.4'
+  await $.session.start(START)
+  await clock.settle()
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await ui.press({ key: 'update' })
+  await clock.settle()
+  expect(await ui.find({ type: 'Text', text: /v0\.1\.4 받음/ })).toBeDefined()
+
+  // The watched folder reloads the mod: session.start runs again on the new files.
+  version = '0.1.4'
+  await $.session.start(START)
+  await clock.settle()
+  expect(await ui.find({ type: 'Text', text: /받음/ })).toBeUndefined()
+  expect(await ui.find({ key: 'update' })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /^v0\.1\.4$/ })).toBeDefined()
+
+  // A later release gets a fresh button, not the old "done".
+  world.answers['-Check'] = 'LATEST v0.1.5'
+  await $.session.start(START) // stands for the 6-hour check
+  await clock.settle()
+  expect((await ui.find({ key: 'update' }))?.text).toMatch(/^업데이트 v0\.1\.5$/)
   await ui.unmount()
 })
 
